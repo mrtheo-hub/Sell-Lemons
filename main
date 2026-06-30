@@ -1,12 +1,9 @@
 --==================================================================
--- 🍋 FLOW STUDIO — Sell Lemons Auto-Farm
+-- FLOW STUDIO | Sell Lemons
 -- Developer: Theo (Alfer1427)
--- UI: WindUI (Footagesus) | Version: 2.0
+-- UI: WindUI (Footagesus) | v1.0
 --==================================================================
 
--- =============================================================================
--- SERVICES
--- =============================================================================
 local Players           = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local UserInputService  = game:GetService("UserInputService")
@@ -17,14 +14,16 @@ local Lighting          = game:GetService("Lighting")
 local RunService        = game:GetService("RunService")
 local HttpService       = game:GetService("HttpService")
 
-local lp     = Players.LocalPlayer
-local POWERS = { "UpgradeStack", "BuyNext", "Manage", "WalkSpeed", "ClickFruitValue" }
+local lp          = Players.LocalPlayer
+local POWERS      = { "UpgradeStack", "BuyNext", "Manage", "WalkSpeed", "ClickFruitValue" }
+local hasKeyboard = UserInputService.KeyboardEnabled
+local startTime   = os.time()
 
--- =============================================================================
+-- =================================================================
 -- THEMES
--- =============================================================================
+-- =================================================================
 local ThemeList = {
-    Dark     = { bg = "#101010", acc = "#18181b", txt = "#FFFFFF" },
+    Dark     = { bg = "#101010", acc = "#18181b", txt = "#ffffff" },
     Ocean    = { bg = "#082f49", acc = "#0c4a6e", txt = "#f0f9ff" },
     Crimson  = { bg = "#450a0a", acc = "#7f1d1d", txt = "#fef2f2" },
     Forest   = { bg = "#064e3b", acc = "#065f46", txt = "#ecfdf5" },
@@ -39,51 +38,28 @@ local ThemeList = {
 local function makeTheme(name, bg, accent, text)
     local c = Color3.fromHex
     return {
-        Name                         = name,
-        Accent                       = c(accent),
-        Background                   = c(bg),
-        BackgroundTransparency       = 0,
-        Outline                      = c("#FFFFFF"),
-        Text                         = c(text),
-        Placeholder                  = c("#7a7a7a"),
-        Button                       = c("#52525b"),
-        Icon                         = c("#a1a1aa"),
-        Hover                        = c(text),
-        WindowBackground             = c(bg),
-        WindowShadow                 = c("#000000"),
-        WindowTopbarButtonIcon       = c("#a1a1aa"),
-        WindowTopbarTitle            = c(text),
-        WindowTopbarAuthor           = c(text),
-        WindowTopbarIcon             = c(text),
-        TabBackground                = c(bg),
-        TabTitle                     = c(text),
-        TabIcon                      = c("#a1a1aa"),
-        ElementBackground            = c(bg),
-        ElementTitle                 = c(text),
-        ElementDesc                  = c(text),
-        ElementIcon                  = c("#a1a1aa"),
-        PopupBackground              = c(bg),
-        PopupBackgroundTransparency  = 0,
-        PopupTitle                   = c(text),
-        PopupContent                 = c(text),
-        PopupIcon                    = c("#a1a1aa"),
-        DialogBackground             = c(bg),
-        DialogBackgroundTransparency = 0,
-        DialogTitle                  = c(text),
-        DialogContent                = c(text),
-        DialogIcon                   = c("#a1a1aa"),
-        Toggle                       = c("#52525b"),
-        ToggleBar                    = c(text),
-        Checkbox                     = c("#52525b"),
-        CheckboxIcon                 = c(text),
-        Slider                       = c("#52525b"),
-        SliderThumb                  = c(text),
+        Name = name,
+        Accent = c(accent), Background = c(bg), BackgroundTransparency = 0,
+        Outline = c("#ffffff"), Text = c(text), Placeholder = c("#7a7a7a"),
+        Button = c("#52525b"), Icon = c("#a1a1aa"), Hover = c(text),
+        WindowBackground = c(bg), WindowShadow = c("#000000"),
+        WindowTopbarButtonIcon = c("#a1a1aa"), WindowTopbarTitle = c(text),
+        WindowTopbarAuthor = c(text), WindowTopbarIcon = c(text),
+        TabBackground = c(bg), TabTitle = c(text), TabIcon = c("#a1a1aa"),
+        ElementBackground = c(bg), ElementTitle = c(text), ElementDesc = c(text), ElementIcon = c("#a1a1aa"),
+        PopupBackground = c(bg), PopupBackgroundTransparency = 0,
+        PopupTitle = c(text), PopupContent = c(text), PopupIcon = c("#a1a1aa"),
+        DialogBackground = c(bg), DialogBackgroundTransparency = 0,
+        DialogTitle = c(text), DialogContent = c(text), DialogIcon = c("#a1a1aa"),
+        Toggle = c("#52525b"), ToggleBar = c(text),
+        Checkbox = c("#52525b"), CheckboxIcon = c(text),
+        Slider = c("#52525b"), SliderThumb = c(text),
     }
 end
 
--- =============================================================================
+-- =================================================================
 -- STATE
--- =============================================================================
+-- =================================================================
 local S = {
     -- Farm
     upgrade = false, buy = false, drops = false, click = false,
@@ -96,21 +72,39 @@ local S = {
     walkspeedEnabled = false, walkspeed = 16,
     noclip = false, noclipcam = false,
     fly = false, flySpeed = 50,
-    antivoid = false,
-    -- Misc
-    antiafk = true, antistaff = true, theme = "Dark",
-    -- Session counters (excluded from save)
-    cUp = 0, cBuy = 0, cDrop = 0, cMini = 0,
+    -- Security
+    antiafk = true, antistaff = true, staffRankMin = 200,
+    -- Appearance
+    theme = "Dark",
+    -- Session counters (tidak disimpan)
+    cUpgrade = 0, cBuy = 0, cDrop = 0, cMini = 0,
 }
 
-local alive          = true
-local startTime      = os.time()
-local lastSafeCFrame = nil
-local flyBody        = nil
+local noSave = { cUpgrade = true, cBuy = true, cDrop = true, cMini = true }
 
--- =============================================================================
+local DEFAULTS = {
+    upgrade = false, buy = false, drops = false, click = false,
+    rebirth = false, ascend = false, evolve = false, powers = false,
+    wake = false, offers = false, offline = false,
+    mini = false, miniMode = "Instant",
+    walkspeedEnabled = false, walkspeed = 16,
+    noclip = false, noclipcam = false,
+    fly = false, flySpeed = 50,
+    antiafk = true, antistaff = true, staffRankMin = 200,
+    theme = "Dark",
+}
+
+local alive        = true
+local flyBody      = nil
+local jumpTime     = 0
+local jumpConn     = nil
+local staffChecked = {}
+local cachedTycoon = nil
+local cfgName      = "FlowStudio_SellLemons.json"
+
+-- =================================================================
 -- WINDUI LOAD
--- =============================================================================
+-- =================================================================
 local WindUI = loadstring(game:HttpGet(
     "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
 ))()
@@ -118,9 +112,7 @@ local WindUI = loadstring(game:HttpGet(
 if type(WindUI) ~= "table" then
     pcall(function()
         game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title    = "Flow Studio",
-            Text     = "Failed to load WindUI. Check executor HttpGet support.",
-            Duration = 6,
+            Title = "Flow Studio", Text = "Gagal load WindUI.", Duration = 5,
         })
     end)
     return
@@ -130,13 +122,13 @@ for tName, tData in pairs(ThemeList) do
     WindUI:AddTheme(makeTheme(tName, tData.bg, tData.acc, tData.txt))
 end
 
--- =============================================================================
+-- =================================================================
 -- WINDOW
--- =============================================================================
+-- =================================================================
 local Window = WindUI:CreateWindow({
     Title        = "Flow Studio",
     Icon         = "dollar-sign",
-    Author       = "Sell Lemons  ·  by Theo",
+    Author       = "Sell Lemons | by Theo",
     Folder       = "FlowStudio",
     Size         = UDim2.fromOffset(600, 520),
     Transparent  = true,
@@ -145,11 +137,16 @@ local Window = WindUI:CreateWindow({
     HasOutline   = true,
 })
 
-Window:Tag({ Title = "v2.0", Icon = "check-circle", Color = Color3.fromHex("#30ff6a"), Radius = 8 })
+Window:Tag({
+    Title  = "v1.0",
+    Icon   = "check-circle",
+    Color  = Color3.fromHex("#30ff6a"),
+    Radius = 8,
+})
 
--- =============================================================================
--- CORE HELPERS (defined after WindUI)
--- =============================================================================
+-- =================================================================
+-- HELPERS
+-- =================================================================
 local function notify(title, content)
     pcall(function() WindUI:Notify({ Title = title, Content = content }) end)
 end
@@ -163,35 +160,29 @@ end
 local function getPlaytime()
     local t = os.time() - startTime
     return string.format("%02d:%02d:%02d",
-        math.floor(t / 3600),
-        math.floor((t % 3600) / 60),
-        t % 60
-    )
+        math.floor(t / 3600), math.floor((t % 3600) / 60), t % 60)
 end
 
 local function getPing()
-    local ping = 0
+    local v = 0
     pcall(function()
-        local val = Stats.Network.ServerStatsItem["Data Ping"]:GetValueString()
-        ping = tonumber(string.split(val, " ")[1]) or 0
+        v = tonumber(string.split(
+            Stats.Network.ServerStatsItem["Data Ping"]:GetValueString(), " "
+        )[1]) or 0
     end)
-    return ping
+    return v
 end
 
 local function getFPS()
-    local fps = 0
-    pcall(function() fps = math.floor(workspace:GetRealPhysicsFPS()) end)
-    return fps
+    local v = 0
+    pcall(function() v = math.floor(workspace:GetRealPhysicsFPS()) end)
+    return v
 end
 
-local function getMyTycoon()
-    for _, f in ipairs(workspace:GetChildren()) do
-        if f:IsA("Folder") and f.Name:match("^Tycoon%d+$") then
-            local o = f:FindFirstChild("Owner")
-            if o and o:IsA("ObjectValue") and o.Value == lp then return f end
-        end
-    end
-end
+local function getChar()     return lp.Character end
+local function getHrp()      local c = getChar() return c and c:FindFirstChild("HumanoidRootPart") end
+local function getHumanoid() local c = getChar() return c and c:FindFirstChildOfClass("Humanoid") end
+local function getMyTycoon() return cachedTycoon end
 
 local function rem(myT, name)
     if myT and myT:FindFirstChild("Remotes") then
@@ -199,26 +190,35 @@ local function rem(myT, name)
     end
 end
 
--- Loop helper: spawns a task, pcall-protected
 local function loop(interval, fn)
     task.spawn(function()
-        while alive do
-            pcall(fn)
-            task.wait(interval)
-        end
+        while alive do pcall(fn); task.wait(interval) end
     end)
 end
 
-local function getChar()     return lp.Character end
-local function getHrp()      local c = getChar() return c and c:FindFirstChild("HumanoidRootPart") end
-local function getHumanoid() local c = getChar() return c and c:FindFirstChildOfClass("Humanoid") end
+-- Cache tycoon setiap 5 detik supaya tidak scan workspace di tiap loop
+task.spawn(function()
+    while alive do
+        cachedTycoon = nil
+        for _, f in ipairs(workspace:GetChildren()) do
+            if f:IsA("Folder") and f.Name:match("^Tycoon%d+$") then
+                local o = f:FindFirstChild("Owner")
+                if o and o:IsA("ObjectValue") and o.Value == lp then
+                    cachedTycoon = f
+                    break
+                end
+            end
+        end
+        task.wait(5)
+    end
+end)
 
--- =============================================================================
+-- =================================================================
 -- FLY SYSTEM
--- FIX: use hum.MoveDirection (world-space, works on mobile joystick + PC WASD)
--- PC: Space = up, LeftCtrl = down
--- Mobile: joystick = horizontal only (no vertical key on touchscreen)
--- =============================================================================
+-- Mobile: hum.MoveDirection (joystick) + JumpRequest timestamp (naik)
+--         descent otomatis saat tombol jump tidak ditekan
+-- PC:     hum.MoveDirection (WASD) + Space (naik) + LeftCtrl (turun)
+-- =================================================================
 local function setupFly()
     local hrp = getHrp()
     local hum = getHumanoid()
@@ -228,180 +228,326 @@ local function setupFly()
     flyBody.Velocity  = Vector3.zero
     flyBody.MaxForce  = Vector3.new(9e9, 9e9, 9e9)
     flyBody.Parent    = hrp
-end
-
-local function teardownFly()
-    local hum = getHumanoid()
-    if hum and hum.Parent then hum.PlatformStand = false end
-    if flyBody then flyBody:Destroy() flyBody = nil end
-end
-
--- =============================================================================
--- AVATAR CHANGER
--- FIX: async + pcall per step + proper error message
--- =============================================================================
-local function applyAvatar(userId)
-    local id = tonumber(userId)
-    if not id then notify("Avatar", "Invalid User ID!") return end
-    task.spawn(function()
-        local ok1, desc = pcall(Players.GetHumanoidDescriptionFromUserId, Players, id)
-        if not ok1 or not desc then
-            notify("Avatar", "Could not fetch ID: " .. tostring(id))
-            return
-        end
-        local hum = getHumanoid()
-        if not hum then notify("Avatar", "Character not loaded!") return end
-        local ok2, err = pcall(hum.ApplyDescription, hum, desc)
-        notify("Avatar", ok2 and "Avatar applied!" or "Failed: " .. tostring(err))
+    if jumpConn then jumpConn:Disconnect() end
+    jumpTime = 0
+    jumpConn = UserInputService.JumpRequest:Connect(function()
+        jumpTime = tick()
     end)
 end
 
--- =============================================================================
+local function teardownFly()
+    if jumpConn then jumpConn:Disconnect(); jumpConn = nil end
+    jumpTime = 0
+    local hum = getHumanoid()
+    if hum and hum.Parent then hum.PlatformStand = false end
+    if flyBody then flyBody:Destroy(); flyBody = nil end
+end
+
+-- =================================================================
+-- AVATAR CHANGER
+-- Pakai GetCharacterAppearanceAsync, bukan ApplyDescription (server-only)
+-- =================================================================
+local safeToClear = {
+    Shirt = true, Pants = true, ShirtGraphic = true,
+    BodyColors = true, Accessory = true,
+}
+
+local function applyAvatar(userId)
+    local id = tonumber(userId)
+    if not id or id <= 0 or id > 6e9 then
+        notify("Avatar", "User ID tidak valid!")
+        return
+    end
+    task.spawn(function()
+        local char = getChar()
+        if not char then notify("Avatar", "Character belum siap!") return end
+        notify("Avatar", "Mengambil avatar ID " .. id .. "...")
+        local ok, model = pcall(Players.GetCharacterAppearanceAsync, Players, id)
+        if not ok or not model then
+            notify("Avatar", "Gagal ambil avatar. Cek apakah ID benar.")
+            return
+        end
+        for _, v in ipairs(char:GetChildren()) do
+            if safeToClear[v.ClassName] then pcall(v.Destroy, v) end
+        end
+        for _, v in ipairs(model:GetChildren()) do
+            if safeToClear[v.ClassName] then
+                local clone = v:Clone()
+                pcall(function() clone.Parent = char end)
+            end
+        end
+        pcall(model.Destroy, model)
+        notify("Avatar", "Avatar berhasil diubah!")
+    end)
+end
+
+-- =================================================================
+-- CONFIG VALIDATION
+-- Type check + range clamp supaya config yang dimanipulasi tidak crash
+-- =================================================================
+local expectedTypes = {
+    upgrade = "boolean", buy = "boolean", drops = "boolean", click = "boolean",
+    rebirth = "boolean", ascend = "boolean", evolve = "boolean", powers = "boolean",
+    wake = "boolean", offers = "boolean", offline = "boolean",
+    mini = "boolean", miniMode = "string",
+    walkspeedEnabled = "boolean", walkspeed = "number",
+    noclip = "boolean", noclipcam = "boolean",
+    fly = "boolean", flySpeed = "number",
+    antiafk = "boolean", antistaff = "boolean", staffRankMin = "number",
+    theme = "string",
+}
+
+local validMiniModes = { ["Instant"] = true, ["Fast (3s)"] = true, ["Normal (7s)"] = true }
+local validThemes    = {}
+for name in pairs(ThemeList) do validThemes[name] = true end
+
+local function getSaveData()
+    local t = {}
+    for k, v in pairs(S) do
+        if not noSave[k] then t[k] = v end
+    end
+    return t
+end
+
+local function safeLoad(data)
+    if type(data) ~= "table" then return false end
+    for k, v in pairs(data) do
+        if noSave[k] or not expectedTypes[k] then goto continue end
+        if type(v) ~= expectedTypes[k] then goto continue end
+        if     k == "walkspeed"    then S[k] = math.clamp(v, 16, 250)
+        elseif k == "flySpeed"     then S[k] = math.clamp(v, 10, 300)
+        elseif k == "staffRankMin" then S[k] = math.clamp(v, 1, 255)
+        elseif k == "miniMode"     then if validMiniModes[v] then S[k] = v end
+        elseif k == "theme"        then if validThemes[v]    then S[k] = v end
+        else                            S[k] = v
+        end
+        ::continue::
+    end
+    S.fly    = false
+    S.noclip = false
+    return true
+end
+
+-- =================================================================
 -- TABS
--- =============================================================================
+-- =================================================================
 local TabHome     = Window:Tab({ Title = "Home",     Icon = "home"          })
 local TabFarm     = Window:Tab({ Title = "Farm",     Icon = "shopping-cart" })
-local TabPrestige = Window:Tab({ Title = "Prestige", Icon = "zap"           })
+local TabPrestige = Window:Tab({ Title = "Prestige", Icon = "star"          })
 local TabBonus    = Window:Tab({ Title = "Bonus",    Icon = "gift"          })
-local TabPlayer   = Window:Tab({ Title = "Player",   Icon = "user-check"    })
-local TabProfile  = Window:Tab({ Title = "Profile",  Icon = "user"          })
+local TabPlayer   = Window:Tab({ Title = "Player",   Icon = "user"          })
+local TabProfile  = Window:Tab({ Title = "Profile",  Icon = "bar-chart"     })
 local TabSettings = Window:Tab({ Title = "Settings", Icon = "settings"      })
 local TabConfig   = Window:Tab({ Title = "Config",   Icon = "save"          })
 
--- =============================================================================
+-- =================================================================
 -- HOME TAB
--- =============================================================================
+-- =================================================================
 TabHome:Paragraph({
-    Title = "<font color='#ffea00'>Flow Studio</font>  —  Sell Lemons",
-    Desc  = "Developed by <font color='#30ff6a'>Theo</font>  ·  Version 2.0\n\n"
-          .. "Full automation suite for Sell Lemons.\n"
-          .. "All features are mobile and PC compatible.",
+    Title = "Flow Studio | Sell Lemons",
+    Desc  = "Dibuat oleh Theo | v1.0\nAuto-farm lengkap untuk Sell Lemons.\nKompatibel di Mobile dan PC.",
 })
 
 TabHome:Button({
     Title    = "Join Discord",
-    Desc     = "discord.gg/bngH5XZYuu  —  tap to copy",
+    Desc     = "discord.gg/bngH5XZYuu | tap untuk copy link",
     Icon     = "message-square",
     Callback = function()
         pcall(function() setclipboard("https://discord.gg/bngH5XZYuu") end)
-        notify("Discord", "Link copied to clipboard!")
+        notify("Discord", "Link tersalin ke clipboard!")
     end,
 })
 
-TabHome:Paragraph({
-    Title = "Changelog  v2.0",
-    Desc  = "• Fly reworked — now mobile-compatible (joystick + WASD)\n"
-          .. "• Anti-Void improved — teleports to nearest player first\n"
-          .. "• Avatar Changer fixed — async fetch + full error reporting\n"
-          .. "• Free Cam removed (not mobile-compatible)\n"
-          .. "• Teleport tab removed and replaced with Player tab\n"
-          .. "• Profile now shows your avatar picture\n"
-          .. "• Tabs fully reorganized for clarity\n"
-          .. "• Session counters: Upgrades, Buys, Drops, Minigames",
+TabHome:Section({ Title = "Quick Actions" })
+
+TabHome:Button({
+    Title    = "Enable All Farm",
+    Desc     = "Aktifkan Upgrade, Buy, Drops, dan Click sekaligus",
+    Icon     = "zap",
+    Callback = function()
+        S.upgrade = true; S.buy = true; S.drops = true; S.click = true
+        notify("Farm", "Semua fitur farm diaktifkan!")
+    end,
 })
 
--- =============================================================================
+TabHome:Button({
+    Title    = "Disable All Farm",
+    Desc     = "Nonaktifkan semua fitur farm sekaligus",
+    Icon     = "x",
+    Callback = function()
+        S.upgrade = false; S.buy = false; S.drops = false; S.click = false
+        notify("Farm", "Semua fitur farm dinonaktifkan!")
+    end,
+})
+
+TabHome:Button({
+    Title    = "Enable All Prestige",
+    Desc     = "Aktifkan Rebirth, Ascend, Evolve, dan Power Upgrade sekaligus",
+    Icon     = "zap",
+    Callback = function()
+        S.rebirth = true; S.ascend = true; S.evolve = true; S.powers = true
+        notify("Prestige", "Semua fitur prestige diaktifkan!")
+    end,
+})
+
+TabHome:Button({
+    Title    = "Disable All Prestige",
+    Desc     = "Nonaktifkan semua fitur prestige sekaligus",
+    Icon     = "x",
+    Callback = function()
+        S.rebirth = false; S.ascend = false; S.evolve = false; S.powers = false
+        notify("Prestige", "Semua fitur prestige dinonaktifkan!")
+    end,
+})
+
+TabHome:Section({ Title = "Changelog" })
+
+TabHome:Paragraph({
+    Title = "v1.0",
+    Desc  = "Fly sepenuhnya kompatibel di Mobile (joystick + tombol jump)\n"
+          .. "Anti-Staff diperbaiki, hanya deteksi rank >= batas yang ditentukan\n"
+          .. "Avatar changer via GetCharacterAppearanceAsync\n"
+          .. "FPS Boost async per batch, tidak ada frame stutter\n"
+          .. "Tycoon di-cache tiap 5 detik untuk performa optimal\n"
+          .. "Config dilindungi dengan type check dan range clamp\n"
+          .. "Quick Actions untuk enable/disable farm dan prestige\n"
+          .. "Dialog konfirmasi untuk aksi berbahaya",
+})
+
+-- =================================================================
 -- FARM TAB
--- =============================================================================
-TabFarm:Section({ Title = "Income Sources" })
+-- =================================================================
+TabFarm:Section({ Title = "Income" })
 
 TabFarm:Toggle({
-    Title = "Auto Upgrade", Desc = "Bulk-upgrades all income sources in your tycoon",
+    Title = "Auto Upgrade",
+    Desc  = "Upgrade semua income source di tycoon secara otomatis",
     Value = false, Callback = function(v) S.upgrade = v end,
 })
 TabFarm:Toggle({
-    Title = "Auto Buy", Desc = "Buys all unlocked tycoon buttons automatically",
+    Title = "Auto Buy",
+    Desc  = "Beli semua button tycoon yang sudah terbuka",
     Value = false, Callback = function(v) S.buy = v end,
 })
 TabFarm:Toggle({
-    Title = "Auto Collect Drops", Desc = "Instantly redeems cash drops on spawn",
+    Title = "Auto Collect Drops",
+    Desc  = "Ambil cash drop secara otomatis saat muncul",
     Value = false, Callback = function(v) S.drops = v end,
 })
 TabFarm:Toggle({
-    Title = "Auto Click Fruit", Desc = "Clicks lemon trees via ClickDetectors",
+    Title = "Auto Click Fruit",
+    Desc  = "Klik pohon lemon via ClickDetector secara otomatis",
     Value = false, Callback = function(v) S.click = v end,
 })
 
--- =============================================================================
+-- =================================================================
 -- PRESTIGE TAB
--- =============================================================================
-TabPrestige:Section({ Title = "Prestige Automation" })
+-- =================================================================
+TabPrestige:Section({ Title = "Automation" })
 
 TabPrestige:Toggle({
-    Title = "Auto Rebirth", Desc = "Rebirths automatically when eligible",
+    Title = "Auto Rebirth",
+    Desc  = "Rebirth otomatis saat semua syarat terpenuhi",
     Value = false, Callback = function(v) S.rebirth = v end,
 })
 TabPrestige:Toggle({
-    Title = "Auto Ascend", Desc = "Ascends when progress is complete",
+    Title = "Auto Ascend",
+    Desc  = "Ascend otomatis saat progress penuh",
     Value = false, Callback = function(v) S.ascend = v end,
 })
 TabPrestige:Toggle({
-    Title = "Auto Evolve", Desc = "Evolves when able",
+    Title = "Auto Evolve",
+    Desc  = "Evolve otomatis saat bisa dilakukan",
     Value = false, Callback = function(v) S.evolve = v end,
 })
 TabPrestige:Toggle({
     Title = "Auto Power Upgrade",
-    Desc  = "Levels up: UpgradeStack, BuyNext, Manage, WalkSpeed, ClickFruitValue",
+    Desc  = "UpgradeStack, BuyNext, Manage, WalkSpeed, ClickFruitValue",
     Value = false, Callback = function(v) S.powers = v end,
 })
 
--- =============================================================================
+-- =================================================================
 -- BONUS TAB
--- =============================================================================
-TabBonus:Section({ Title = "Passive Bonuses" })
+-- =================================================================
+TabBonus:Section({ Title = "Passive" })
 
 TabBonus:Toggle({
-    Title = "Auto Wake Income", Desc = "Keeps all earners actively producing",
+    Title = "Auto Wake Income",
+    Desc  = "Jaga semua earner tetap aktif berproduksi",
     Value = false, Callback = function(v) S.wake = v end,
 })
 TabBonus:Toggle({
-    Title = "Auto Phone Offers", Desc = "Auto-accepts all deal calls",
+    Title = "Auto Phone Offers",
+    Desc  = "Terima semua deal call secara otomatis",
     Value = false, Callback = function(v) S.offers = v end,
 })
 TabBonus:Toggle({
-    Title = "Auto Offline Cash", Desc = "Claims 2x offline reward (no Robux required)",
+    Title = "Auto Offline Cash",
+    Desc  = "Klaim 2x offline reward tanpa Robux",
     Value = false, Callback = function(v) S.offline = v end,
 })
 
 TabBonus:Section({ Title = "Minigame" })
 
 TabBonus:Toggle({
-    Title = "Auto Minigame", Desc = "Automatically completes LemonDash",
+    Title = "Auto Minigame",
+    Desc  = "Selesaikan LemonDash secara otomatis",
     Value = false, Callback = function(v) S.mini = v end,
 })
 TabBonus:Dropdown({
-    Title    = "Minigame Mode",
-    Desc     = "How fast to complete — Instant may flag anti-cheat",
+    Title    = "Kecepatan Minigame",
+    Desc     = "Instant paling cepat, Normal paling aman dari deteksi",
     Values   = { "Instant", "Fast (3s)", "Normal (7s)" },
     Value    = "Instant",
     Callback = function(v) S.miniMode = v end,
 })
 
--- =============================================================================
+-- =================================================================
 -- PLAYER TAB
--- =============================================================================
+-- =================================================================
 TabPlayer:Section({ Title = "Movement" })
 
 TabPlayer:Toggle({
-    Title = "Custom WalkSpeed", Desc = "Override your character's walk speed",
+    Title = "WalkSpeed Custom",
+    Desc  = "Aktifkan kecepatan jalan kustom",
     Value = false, Callback = function(v) S.walkspeedEnabled = v end,
 })
 TabPlayer:Slider({
-    Title = "WalkSpeed", Step = 1,
+    Title = "WalkSpeed",
+    Desc  = "Kecepatan jalan karakter (default 16)",
+    Step  = 1,
     Value = { Min = 16, Max = 250, Default = 16 },
     Callback = function(v) S.walkspeed = v end,
 })
-TabPlayer:Toggle({
+
+local flyToggle = nil
+
+TabPlayer:Keybind({
+    Title    = "Fly Keybind (PC)",
+    Desc     = "Toggle fly tanpa buka UI. Hanya aktif di PC.",
+    Value    = "F",
+    Callback = function()
+        S.fly = not S.fly
+        if not S.fly then teardownFly() end
+        if flyToggle then pcall(function() flyToggle:SetValue(S.fly) end) end
+        notify("Fly", S.fly and "Fly aktif!" or "Fly nonaktif.")
+    end,
+})
+
+flyToggle = TabPlayer:Toggle({
     Title = "Fly",
-    Desc  = "Mobile: joystick = move, horizontal only\nPC: WASD = move · Space = up · Ctrl = down",
+    Desc  = "Mobile: joystick gerak, tombol jump untuk naik, lepas untuk turun perlahan\nPC: WASD gerak, Space naik, LeftCtrl turun",
     Value = false,
     Callback = function(v)
         S.fly = v
         if not v then teardownFly() end
     end,
 })
+
 TabPlayer:Slider({
-    Title = "Fly Speed", Step = 5,
+    Title = "Fly Speed",
+    Desc  = "Kecepatan terbang",
+    Step  = 5,
     Value = { Min = 10, Max = 300, Default = 50 },
     Callback = function(v) S.flySpeed = v end,
 })
@@ -409,12 +555,12 @@ TabPlayer:Slider({
 TabPlayer:Section({ Title = "Physics" })
 
 TabPlayer:Toggle({
-    Title = "No Clip", Desc = "Walk through walls",
+    Title = "No Clip",
+    Desc  = "Tembus semua dinding",
     Value = false,
     Callback = function(v)
         S.noclip = v
         if not v then
-            -- Restore collision on disable
             local char = getChar()
             if char then
                 for _, p in ipairs(char:GetDescendants()) do
@@ -425,7 +571,8 @@ TabPlayer:Toggle({
     end,
 })
 TabPlayer:Toggle({
-    Title = "Camera No Clip", Desc = "Camera sees through walls (mobile-compatible)",
+    Title = "Camera No Clip",
+    Desc  = "Kamera tembus dinding tanpa perlu executor khusus",
     Value = false,
     Callback = function(v)
         S.noclipcam = v
@@ -434,209 +581,309 @@ TabPlayer:Toggle({
             or  Enum.DevCameraOcclusionMode.Zoom
     end,
 })
-TabPlayer:Toggle({
-    -- FIX: teleport to nearest player, fallback to last safe CFrame
-    Title = "Anti-Void",
-    Desc  = "Falls below -50Y → teleports to nearest player (or last safe spot)",
-    Value = false,
-    Callback = function(v) S.antivoid = v end,
-})
 
 TabPlayer:Section({ Title = "Avatar" })
 
 local avatarInput = ""
 TabPlayer:Input({
-    Title       = "Target User ID",
-    Desc        = "Enter a Roblox User ID to copy their avatar appearance",
-    Placeholder = "e.g. 1",
+    Title       = "User ID Target",
+    Desc        = "Masukkan Roblox User ID untuk copy tampilan avatar",
+    Placeholder = "Contoh: 1",
     Callback    = function(v) avatarInput = v end,
 })
 TabPlayer:Button({
     Title    = "Apply Avatar",
-    Desc     = "Fetches and applies the target's avatar",
-    Icon     = "user-check",
+    Icon     = "check",
     Callback = function() applyAvatar(avatarInput) end,
 })
 TabPlayer:Button({
-    Title    = "Reset to My Avatar",
-    Desc     = "Reverts back to your own appearance",
+    Title    = "Reset ke Avatar Sendiri",
     Icon     = "refresh-cw",
     Callback = function() applyAvatar(tostring(lp.UserId)) end,
 })
 
--- =============================================================================
+-- =================================================================
 -- PROFILE TAB
--- =============================================================================
-TabProfile:Section({ Title = "Identity" })
-
+-- =================================================================
 local executorName = "Unknown"
 pcall(function()
     if type(identifyexecutor) == "function" then
         local n, v = identifyexecutor()
-        executorName = tostring(n) .. (v and (" " .. tostring(v)) or "")
+        executorName = tostring(n) .. (v and " " .. tostring(v) or "")
     end
 end)
 
--- Profile picture via rbxthumb icon
+TabProfile:Section({ Title = "Identitas" })
+
+-- rbxthumb:// didukung langsung oleh WindUI ImageLabel
 TabProfile:Paragraph({
-    Title = lp.DisplayName .. "  (@" .. lp.Name .. ")",
-    Desc  = string.format(
-        "User ID:  %d\nAccount Age:  %d days\nExecutor:  %s",
-        lp.UserId, lp.AccountAge, executorName
-    ),
-    Icon = "rbxthumb://type=AvatarHeadShot&id=" .. lp.UserId .. "&w=150&h=150",
+    Title = lp.DisplayName .. " (@" .. lp.Name .. ")",
+    Desc  = "User ID: " .. lp.UserId
+         .. "\nUmur Akun: " .. lp.AccountAge .. " hari"
+         .. "\nExecutor: " .. executorName,
+    Icon  = "rbxthumb://type=AvatarHeadShot&id=" .. lp.UserId .. "&w=420&h=420",
 })
 
-TabProfile:Section({ Title = "Live Statistics" })
+TabProfile:Section({ Title = "Live Stats" })
 
-local LiveStats = TabProfile:Paragraph({
-    Title = "Server Stats",
+local StatServer = TabProfile:Paragraph({
+    Title = "Server",
     Desc  = "Loading...",
     Icon  = "activity",
 })
 
--- =============================================================================
+local StatSession = TabProfile:Paragraph({
+    Title = "Session",
+    Desc  = "Loading...",
+    Icon  = "trending-up",
+})
+
+TabProfile:Button({
+    Title    = "Reset Session Counter",
+    Desc     = "Reset semua counter session ke 0",
+    Icon     = "refresh-cw",
+    Callback = function()
+        S.cUpgrade = 0; S.cBuy = 0; S.cDrop = 0; S.cMini = 0
+        notify("Profile", "Session counter direset!")
+    end,
+})
+
+-- =================================================================
 -- SETTINGS TAB
--- =============================================================================
-TabSettings:Section({ Title = "Security" })
+-- =================================================================
+TabSettings:Section({ Title = "Keamanan" })
 
 TabSettings:Toggle({
-    Title = "Anti-AFK", Desc = "Prevents automatic idle-kick",
-    Value = true, Callback = function(v) S.antiafk = v end,
+    Title = "Anti-AFK",
+    Desc  = "Cegah kick akibat idle terlalu lama",
+    Value = true,
+    Callback = function(v) S.antiafk = v end,
 })
 TabSettings:Toggle({
     Title = "Anti-Staff",
-    Desc  = "Auto-kicks you if game staff join the server",
-    Value = true, Callback = function(v) S.antistaff = v end,
+    Desc  = "Kick dirimu sendiri jika staff game masuk server ini",
+    Value = true,
+    Callback = function(v)
+        S.antistaff = v
+        if not v then staffChecked = {} end
+    end,
+})
+TabSettings:Slider({
+    Title = "Minimum Rank Staff",
+    Desc  = "Rank >= nilai ini dianggap staff. Member biasa rank < 100, admin biasanya >= 200.",
+    Step  = 1,
+    Value = { Min = 1, Max = 255, Default = 200 },
+    Callback = function(v) S.staffRankMin = v end,
 })
 
-TabSettings:Section({ Title = "Appearance" })
+TabSettings:Section({ Title = "Tampilan" })
 
 local themeNames = {}
 for name in pairs(ThemeList) do table.insert(themeNames, name) end
 table.sort(themeNames)
 
 TabSettings:Dropdown({
-    Title    = "UI Theme",
-    Desc     = "10 premium themes available",
+    Title    = "Tema UI",
+    Desc     = "10 tema premium tersedia",
     Values   = themeNames,
     Value    = S.theme,
     Callback = function(v) applyTheme(v) end,
 })
 
-TabSettings:Section({ Title = "Performance" })
+TabSettings:Section({ Title = "Performa" })
 
 TabSettings:Button({
-    Title    = "FPS Boost",
-    Desc     = "Removes shadows and decorations for maximum frame rate",
-    Icon     = "zap",
+    Title = "FPS Boost",
+    Desc  = "Strip visual berat secara async per batch, tidak ada frame stutter",
+    Icon  = "zap",
     Callback = function()
-        Lighting.GlobalShadows = false
-        Lighting.FogEnd        = 9e9
-        settings().Rendering.QualityLevel = 1
-        for _, v in pairs(workspace:GetDescendants()) do
-            if v:IsA("BasePart") then
-                v.Material   = Enum.Material.SmoothPlastic
-                v.CastShadow = false
-            elseif v:IsA("Decal") or v:IsA("Texture") then
-                v.Transparency = 1
+        -- Lighting diubah instan, tidak menyebabkan stutter
+        Lighting.GlobalShadows  = false
+        Lighting.FogEnd         = 9e9
+        Lighting.Brightness     = 1
+        Lighting.Ambient        = Color3.fromRGB(178, 178, 178)
+        Lighting.OutdoorAmbient = Color3.fromRGB(178, 178, 178)
+
+        pcall(function()
+            for _, fx in ipairs(Lighting:GetChildren()) do
+                if fx:IsA("BlurEffect") or fx:IsA("ColorCorrectionEffect")
+                    or fx:IsA("SunRaysEffect") or fx:IsA("BloomEffect")
+                    or fx:IsA("DepthOfFieldEffect") then
+                    fx.Enabled = false
+                end
             end
+        end)
+
+        pcall(function() settings().Rendering.QualityLevel = 1 end)
+
+        notify("FPS Boost", "Optimasi visual dimulai...")
+
+        -- Workspace di-strip per batch 75 item per frame untuk hindari stutter
+        task.spawn(function()
+            local list  = workspace:GetDescendants()
+            local BATCH = 75
+            for i = 1, #list, BATCH do
+                for j = i, math.min(i + BATCH - 1, #list) do
+                    local v = list[j]
+                    pcall(function()
+                        if     v:IsA("BasePart") then
+                            v.Material   = Enum.Material.SmoothPlastic
+                            v.CastShadow = false
+                        elseif v:IsA("Decal") or v:IsA("Texture") or v:IsA("SurfaceAppearance") then
+                            v.Transparency = 1
+                        elseif v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") then
+                            v.Enabled = false
+                        elseif v:IsA("PointLight") or v:IsA("SpotLight") or v:IsA("SurfaceLight") then
+                            v.Enabled = false
+                        elseif v:IsA("Sky") or v:IsA("Atmosphere") then
+                            v.Parent = nil
+                        end
+                    end)
+                end
+                task.wait() -- yield tiap batch untuk cegah freeze
+            end
+            notify("FPS Boost", "Selesai! Semua visual berat sudah di-strip.")
+        end)
+    end,
+})
+
+TabSettings:Section({ Title = "Lainnya" })
+
+TabSettings:Button({
+    Title    = "Reset ke Default",
+    Desc     = "Kembalikan semua pengaturan ke nilai awal",
+    Icon     = "refresh-cw",
+    Callback = function()
+        local function doReset()
+            for k, v in pairs(DEFAULTS) do S[k] = v end
+            teardownFly()
+            applyTheme("Dark")
+            notify("Settings", "Semua pengaturan direset ke default!")
         end
-        notify("FPS Boost", "Visuals stripped for performance!")
+        local ok = pcall(function()
+            Window:Dialog({
+                Title   = "Reset ke Default",
+                Content = "Semua pengaturan akan dikembalikan ke nilai awal.",
+                Buttons = {
+                    { Title = "Reset", Callback = doReset },
+                    { Title = "Batal", Callback = function() end },
+                },
+            })
+        end)
+        if not ok then doReset() end
     end,
 })
 
--- =============================================================================
+-- =================================================================
 -- CONFIG TAB
--- =============================================================================
-local cfgName = "FlowStudio_SellLemons.json"
--- Session counters are NOT saved (reset each session)
-local noSave = { cUp = true, cBuy = true, cDrop = true, cMini = true }
-
-local function getSaveData()
-    local t = {}
-    for k, v in pairs(S) do
-        if not noSave[k] then t[k] = v end
-    end
-    return t
-end
-
-TabConfig:Section({ Title = "Save & Load" })
+-- =================================================================
+TabConfig:Section({ Title = "Simpan & Muat" })
 
 TabConfig:Button({
-    Title = "Save Config", Desc = "Saves all current settings to file",
-    Icon  = "save",
+    Title    = "Simpan Config",
+    Desc     = "Simpan semua pengaturan ke file lokal",
+    Icon     = "save",
     Callback = function()
-        if not writefile then notify("Config", "writefile not supported.") return end
-        writefile(cfgName, HttpService:JSONEncode(getSaveData()))
-        notify("Config", "Saved successfully!")
+        if not writefile then
+            notify("Config", "writefile tidak tersedia di executor ini.")
+            return
+        end
+        local ok, err = pcall(writefile, cfgName, HttpService:JSONEncode(getSaveData()))
+        notify("Config", ok and "Config berhasil disimpan!" or "Gagal simpan: " .. tostring(err))
     end,
 })
+
 TabConfig:Button({
-    Title = "Load Config", Desc = "Restores previously saved settings",
-    Icon  = "download",
+    Title    = "Muat Config",
+    Desc     = "Muat pengaturan dari file yang sudah tersimpan",
+    Icon     = "download",
     Callback = function()
-        if not (readfile and isfile and isfile(cfgName)) then
-            notify("Config", "No saved config found.")
+        if not (readfile and isfile) then
+            notify("Config", "readfile tidak tersedia.")
+            return
+        end
+        if not isfile(cfgName) then
+            notify("Config", "Tidak ada config tersimpan.")
             return
         end
         local ok, data = pcall(HttpService.JSONDecode, HttpService, readfile(cfgName))
-        if ok and type(data) == "table" then
-            for k, v in pairs(data) do if not noSave[k] then S[k] = v end end
+        if ok and safeLoad(data) then
             applyTheme(S.theme)
-            notify("Config", "Loaded! Re-toggle features as needed.")
+            notify("Config", "Config dimuat! Toggle ulang fitur jika perlu.")
         else
-            notify("Config", "Config file is corrupted.")
+            notify("Config", "File config rusak atau tidak valid.")
         end
     end,
 })
+
 TabConfig:Button({
-    Title    = "Delete Config",
+    Title    = "Hapus Config",
     Icon     = "trash",
     Callback = function()
-        if delfile and isfile and isfile(cfgName) then
-            delfile(cfgName)
-            notify("Config", "Config deleted.")
-        else
-            notify("Config", "No config file to delete.")
+        local function doDelete()
+            if delfile and isfile and isfile(cfgName) then
+                delfile(cfgName)
+                notify("Config", "Config berhasil dihapus.")
+            else
+                notify("Config", "Tidak ada config untuk dihapus.")
+            end
         end
+        local ok = pcall(function()
+            Window:Dialog({
+                Title   = "Hapus Config",
+                Content = "File config akan dihapus secara permanen.",
+                Buttons = {
+                    { Title = "Hapus", Callback = doDelete },
+                    { Title = "Batal", Callback = function() end },
+                },
+            })
+        end)
+        if not ok then doDelete() end
     end,
 })
 
 TabConfig:Section({ Title = "Import / Export" })
 
 TabConfig:Button({
-    Title    = "Export to Clipboard",
-    Desc     = "Copies your current config as JSON",
+    Title    = "Export ke Clipboard",
+    Desc     = "Salin config saat ini sebagai JSON",
     Icon     = "clipboard",
     Callback = function()
-        pcall(function() setclipboard(HttpService:JSONEncode(getSaveData())) end)
-        notify("Config", "Exported to clipboard!")
-    end,
-})
-local importInput = ""
-TabConfig:Input({
-    Title       = "Import JSON",
-    Placeholder = "Paste exported JSON here, then click Apply",
-    Callback    = function(v) importInput = v end,
-})
-TabConfig:Button({
-    Title    = "Apply Import",
-    Callback = function()
-        local ok, data = pcall(HttpService.JSONDecode, HttpService, importInput)
-        if ok and type(data) == "table" then
-            for k, v in pairs(data) do if not noSave[k] then S[k] = v end end
-            applyTheme(S.theme)
-            notify("Config", "Config imported and applied!")
+        local ok, json = pcall(HttpService.JSONEncode, HttpService, getSaveData())
+        if ok then
+            pcall(function() setclipboard(json) end)
+            notify("Config", "Config ter-export ke clipboard!")
         else
-            notify("Config", "Invalid JSON — check your paste.")
+            notify("Config", "Gagal encode config.")
         end
     end,
 })
 
--- =============================================================================
--- RUNSERVICE — Character Updates
--- =============================================================================
+local importInput = ""
+TabConfig:Input({
+    Title       = "Import JSON",
+    Placeholder = "Paste JSON di sini, lalu klik Apply",
+    Callback    = function(v) importInput = v end,
+})
+
+TabConfig:Button({
+    Title    = "Apply Import",
+    Icon     = "check",
+    Callback = function()
+        if importInput == "" then notify("Config", "Input kosong!") return end
+        local ok, data = pcall(HttpService.JSONDecode, HttpService, importInput)
+        if ok and safeLoad(data) then
+            applyTheme(S.theme)
+            notify("Config", "Config berhasil di-import!")
+        else
+            notify("Config", "JSON tidak valid. Cek paste kamu.")
+        end
+    end,
+})
+
+-- =================================================================
+-- RUNSERVICE
+-- =================================================================
 RunService.Stepped:Connect(function()
     if not S.noclip then return end
     local char = getChar()
@@ -646,126 +893,107 @@ RunService.Stepped:Connect(function()
     end
 end)
 
-RunService.RenderStepped:Connect(function(dt)
+RunService.RenderStepped:Connect(function()
     local char = getChar()
     if not char then return end
     local hrp = char:FindFirstChild("HumanoidRootPart")
     local hum = char:FindFirstChildOfClass("Humanoid")
     if not hrp or not hum then return end
 
-    -- Walk Speed
-    if S.walkspeedEnabled then
-        hum.WalkSpeed = S.walkspeed
-    end
+    if S.walkspeedEnabled then hum.WalkSpeed = S.walkspeed end
 
-    -- FIX: Fly — MoveDirection is world-space, works on mobile joystick and PC WASD
     if S.fly then
         if not flyBody then setupFly() end
         if flyBody then
-            local md = hum.MoveDirection
-            local hVel = (md.Magnitude > 0.1)
+            -- MoveDirection kerja di joystick mobile dan WASD PC
+            local md   = hum.MoveDirection
+            local hVel = md.Magnitude > 0.1
                 and Vector3.new(md.X, 0, md.Z).Unit * S.flySpeed
                 or  Vector3.zero
 
-            -- Vertical movement — keyboard only (Space up, Ctrl down)
             local yVel = 0
-            pcall(function()
-                if     UserInputService:IsKeyDown(Enum.KeyCode.Space)       then yVel =  S.flySpeed * 0.5
-                elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then yVel = -S.flySpeed * 0.5
-                end
-            end)
+            if hasKeyboard then
+                -- PC: Space naik, LeftCtrl turun
+                pcall(function()
+                    if     UserInputService:IsKeyDown(Enum.KeyCode.Space)       then yVel =  S.flySpeed * 0.5
+                    elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then yVel = -S.flySpeed * 0.5
+                    end
+                end)
+            else
+                -- Mobile: naik selama 0.2s setelah tombol jump ditekan
+                -- Lepas jump = turun perlahan (gravity tiruan -5 studs/s)
+                yVel = (tick() - jumpTime < 0.2) and (S.flySpeed * 0.5) or -5
+            end
 
             flyBody.Velocity = Vector3.new(hVel.X, yVel, hVel.Z)
         end
     elseif flyBody then
         teardownFly()
     end
-
-    -- FIX: Anti-Void — nearest player first, then lastSafeCFrame
-    if S.antivoid then
-        if hrp.Position.Y < -50 then
-            local nearestHrp, nearestDist = nil, math.huge
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= lp and p.Character then
-                    local pHrp = p.Character:FindFirstChild("HumanoidRootPart")
-                    if pHrp then
-                        local d = (pHrp.Position - hrp.Position).Magnitude
-                        if d < nearestDist then
-                            nearestDist = d
-                            nearestHrp  = pHrp
-                        end
-                    end
-                end
-            end
-
-            if nearestHrp then
-                hrp.CFrame = nearestHrp.CFrame + Vector3.new(0, 3, 0)
-                notify("Anti-Void", "Teleported to nearest player!")
-            elseif lastSafeCFrame then
-                hrp.CFrame = lastSafeCFrame
-                notify("Anti-Void", "No players nearby — used last safe position.")
-            end
-
-        elseif hum.FloorMaterial ~= Enum.Material.Air then
-            lastSafeCFrame = hrp.CFrame -- update safe position every grounded frame
-        end
-    end
 end)
 
--- Reset fly BodyVelocity reference on respawn
+-- Cleanup fly saat character respawn
 lp.CharacterAdded:Connect(function()
-    flyBody        = nil
-    lastSafeCFrame = nil
+    flyBody  = nil
+    jumpTime = 0
+    if jumpConn then jumpConn:Disconnect(); jumpConn = nil end
 end)
 
--- =============================================================================
+-- =================================================================
 -- ANTI-AFK
--- =============================================================================
+-- =================================================================
 lp.Idled:Connect(function()
-    if S.antiafk then
-        pcall(function()
-            VirtualUser:CaptureController()
-            VirtualUser:ClickButton2(Vector2.new())
-        end)
-    end
+    if not S.antiafk then return end
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end)
 end)
 
--- =============================================================================
+-- =================================================================
 -- ANTI-STAFF
--- =============================================================================
-local function checkStaff()
-    if not S.antistaff then return end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= lp then
-            pcall(function()
-                if p:GetRankInGroup(game.CreatorId) > 0 then
-                    lp:Kick("[Flow Studio] Staff member detected: " .. p.Name)
-                end
-            end)
+-- FIX: hanya deteksi rank >= staffRankMin (default 200)
+-- Member biasa (rank 1-199) tidak akan terdeteksi
+-- Hanya aktif di group game, bukan user-created game
+-- Cache per player, bersih saat player keluar
+-- =================================================================
+local isGroupGame = (game.CreatorType == Enum.CreatorType.Group)
+
+local function checkStaff(p)
+    if not S.antistaff or not isGroupGame then return end
+    if p == lp then return end
+    if staffChecked[p.UserId] then return end
+    staffChecked[p.UserId] = true
+
+    task.spawn(function()
+        task.wait(3)
+        -- Cek apakah player masih ada di server
+        if not p or not p.Parent then return end
+        local ok, rank = pcall(p.GetRankInGroup, p, game.CreatorId)
+        if ok and type(rank) == "number" and rank >= S.staffRankMin then
+            lp:Kick("Flow Studio: Staff terdeteksi - " .. p.Name .. " (Rank " .. rank .. ")")
         end
-    end
+    end)
 end
 
-Players.PlayerAdded:Connect(function() task.wait(2); checkStaff() end)
-checkStaff()
+Players.PlayerAdded:Connect(function(p) checkStaff(p) end)
+Players.PlayerRemoving:Connect(function(p) staffChecked[p.UserId] = nil end)
 
--- =============================================================================
+for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= lp then checkStaff(p) end
+end
+
+-- =================================================================
 -- LIVE STATS LOOP
--- =============================================================================
+-- =================================================================
 loop(1, function()
-    LiveStats:SetDesc(string.format(
-        "Ping: <font color='#30ff6a'>%d ms</font>  ·  FPS: <font color='#30ff6a'>%d</font>\n"
-     .. "Playtime: <font color='#30ff6a'>%s</font>\n\n"
-     .. "Upgrades: <font color='#facc15'>%d</font>  ·  Buys: <font color='#facc15'>%d</font>\n"
-     .. "Drops: <font color='#facc15'>%d</font>  ·  Minigames: <font color='#facc15'>%d</font>",
-        getPing(), getFPS(), getPlaytime(),
-        S.cUp, S.cBuy, S.cDrop, S.cMini
-    ))
+    StatServer:SetDesc("Ping: " .. getPing() .. " ms   FPS: " .. getFPS() .. "\nPlaytime: " .. getPlaytime())
+    StatSession:SetDesc("Upgrade: " .. S.cUpgrade .. "   Beli: " .. S.cBuy .. "\nDrop: " .. S.cDrop .. "   Minigame: " .. S.cMini)
 end)
 
--- =============================================================================
+-- =================================================================
 -- FARM LOOPS
--- =============================================================================
+-- =================================================================
 loop(0.25, function()
     if not S.upgrade then return end
     local myT = getMyTycoon()
@@ -778,7 +1006,7 @@ loop(0.25, function()
                 local n = 1
                 while alive and S.upgrade and n <= 1e6 do
                     if pcall(function() r:InvokeServer(n) end) then
-                        S.cUp = S.cUp + n; n = n * 2
+                        S.cUpgrade = S.cUpgrade + 1; n = n * 2
                     else break end
                 end
             end
@@ -805,7 +1033,7 @@ loop(0.35, function()
     end
 end)
 
--- Drop collection: event-driven, set up once
+-- Drop: event-driven, setup sekali
 task.spawn(function()
     pcall(function()
         local core = ReplicatedStorage:WaitForChild("Core", 10)
@@ -839,9 +1067,9 @@ loop(0.2, function()
     end
 end)
 
--- =============================================================================
+-- =================================================================
 -- PRESTIGE LOOPS
--- =============================================================================
+-- =================================================================
 loop(10, function()
     if not S.rebirth then return end
     local r = rem(getMyTycoon(), "Rebirth")
@@ -870,13 +1098,13 @@ loop(0.5, function()
     end
 end)
 
--- =============================================================================
+-- =================================================================
 -- BONUS LOOPS
--- =============================================================================
+-- =================================================================
 loop(8, function()
     if not S.wake then return end
     local myT = getMyTycoon()
-    local r = rem(myT, "WakeIncomeStream")
+    local r   = rem(myT, "WakeIncomeStream")
     if not r then return end
     for _, e in ipairs(CollectionService:GetTagged("Tycoon.Earner")) do
         if e:IsDescendantOf(myT) then
@@ -885,7 +1113,7 @@ loop(8, function()
     end
 end)
 
--- Phone offers: event-driven, re-checked every 2s in case tycoon changes
+-- Phone offers: event-driven, re-check tiap 2s kalau tycoon berubah
 task.spawn(function()
     while alive do
         pcall(function()
@@ -930,8 +1158,8 @@ loop(5, function()
     end)
 end)
 
--- =============================================================================
+-- =================================================================
 -- INIT
--- =============================================================================
-notify("Flow Studio", "Welcome, " .. lp.DisplayName .. "!  ✓")
-print("[Flow Studio] Sell Lemons v2.0 loaded.")
+-- =================================================================
+notify("Flow Studio", "Selamat datang, " .. lp.DisplayName .. "!")
+print("[Flow Studio] Sell Lemons v1.0 loaded.")
